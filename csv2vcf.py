@@ -9,6 +9,23 @@ import os
 import sys
 import csv
 import json
+import re
+
+
+def contact_filename(name, phone, used):
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f()\[\]·]', '_', name + '_' + phone)
+    # Windows reserves device names even when followed by an extension.
+    if re.match(r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *\.', stem, re.I):
+        stem = '_' + stem
+
+    # Distinct contacts can have the same filename after replacement.
+    candidate = stem
+    suffix = 2
+    while candidate.lower() in used:
+        candidate = stem + '_' + str(suffix)
+        suffix += 1
+    used.add(candidate.lower())
+    return candidate + '.vcf'
 
 
 def convert_to_vcard(input_file, single_output, input_file_format):
@@ -80,6 +97,7 @@ def convert_to_vcard(input_file, single_output, input_file_format):
 
     # default ( multi-file output )
     else :
+        used_filenames = set()
         with open( input_file, 'r' ) as source_file:
             reader = csv.reader( source_file )
             i = 0
@@ -111,7 +129,8 @@ def convert_to_vcard(input_file, single_output, input_file_format):
                 print('----------------------')
 
                 # write each entry
-                each_vcf = open('csv2vcf/' + FN_VAL + '_' + TEL_VAL + ".vcf", 'w')
+                filename = contact_filename(FN_VAL, TEL_VAL, used_filenames)
+                each_vcf = open(os.path.join('csv2vcf', filename), 'w')
                 each_vcf.write( 'BEGIN:VCARD' + "\n")
                 each_vcf.write( 'VERSION:3.0' + "\n")
                 each_vcf.write( 'N:' + FN_VAL + ';' + "\n")
